@@ -4,8 +4,6 @@ import { review } from "./src/review.ts";
 
 const args = new Set(process.argv.slice(2));
 const outputPath = process.env.ENTRY_OUTPUT_PATH ?? "/output/entry.txt";
-const chars = Array.from(review).length;
-
 function auditStats(text: string): string {
   const chars = Array.from(text).length;
   const bytes = Buffer.byteLength(text, "utf8");
@@ -13,9 +11,20 @@ function auditStats(text: string): string {
   return `chars=${chars} bytes=${bytes} words=${words} limit=140`;
 }
 
-if (chars < 1 || chars > 140 || /[\r\n]/.test(review) || review.trim() === "") {
-  throw new Error(`invalid entry: ${chars} chars`);
+export function validateReview(text: string): { chars: number; bytes: number } {
+  const chars = Array.from(text).length;
+  if (chars < 1 || chars > 140 || /[\r\n]/.test(text) || text.trim() === "") {
+    throw new Error(`invalid entry: ${chars} chars`);
+  }
+  return { chars, bytes: Buffer.byteLength(text, "utf8") };
 }
+
+export function emitEntry(targetPath: string): void {
+  mkdirSync(dirname(targetPath), { recursive: true });
+  writeFileSync(targetPath, `${review}\n`, "utf8");
+}
+
+validateReview(review);
 
 if (args.has("--stats")) {
   console.log(auditStats(review));
@@ -24,5 +33,4 @@ if (args.has("--stats")) {
 if (args.has("--print")) console.log(review);
 if (args.has("--check-only")) process.exit(0);
 
-mkdirSync(dirname(outputPath), { recursive: true });
-writeFileSync(outputPath, `${review}\n`, "utf8");
+emitEntry(outputPath);
